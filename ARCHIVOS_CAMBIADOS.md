@@ -25,7 +25,7 @@ carpeta. Las líneas indican el tamaño final del archivo.
 | `backend/ms-core/Dockerfile` | Reescrito: Gradle wrapper, usuario sin privilegios, caché de dependencias |
 | `backend/ms-core/.dockerignore` | **Nuevo** |
 | `backend/{eureka-server,api-gateway,ms-usuarios,ms-productos,ms-ventas}/Dockerfile` | **Eliminados** (los reemplaza `Dockerfile.maven`) |
-| `backend/init-databases.sql` | **Eliminado** (obsoleto al separar las bases) |
+| `backend/init-databases.sql` | **Eliminado** (obsoleto al separar las bases; el archivo seguía en el repo y se borró en la rama `fix/correcciones`) |
 
 ## Backend · ms-core (H2 → PostgreSQL)
 

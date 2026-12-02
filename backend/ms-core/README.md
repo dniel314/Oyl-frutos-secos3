@@ -1,17 +1,28 @@
-# OYL Backend (Fase 9) — Spring Boot 4.1 + Kotlin + H2
+# ms-core — backend integral de OYL (Spring Boot + Kotlin + PostgreSQL)
 
-Backend REST opcional. **La app Android de esta versión NO lo usa** (datos solo en SQLite/Room local, decisión del cliente). Queda listo para la integración futura (repositorios `Remote*`, Fase 10).
+Backend REST principal de OYL Frutos Secos. **La app Android lo usa por defecto**
+(`USE_REMOTE_REPOSITORIES=true`) a través del `api-gateway` (`/api/v1/**`), con Room como
+caché offline. Para volver al modo 100 % local: `oylUseRemote=false` en `local.properties`.
 
 ## Ejecutar
+
+Con Docker (recomendado, desde la raíz del repo):
 ```bash
-cd backend
-export JAVA_HOME=/ruta/a/jdk-21
-./gradlew bootRun          # http://localhost:8080  (desde el emulador: http://10.0.2.2:8080)
-./gradlew test             # 7 pruebas (integración MockMvc + concurrencia)
+cp .env.example .env     # cambiar contraseñas y secretos
+docker compose up --build
 ```
-- Base de datos: H2 en memoria (`jdbc:h2:mem:oyl`), consola en `/h2-console`. Solo desarrollo/pruebas.
-- Datos semilla iguales a la app: admin demo, 4 categorías, 3 tiendas, 11 productos (QR `OYL-P-0001`…).
-- Variables de entorno: `OYL_JWT_SECRET` (≥32 bytes, **obligatorio cambiar fuera de dev**), `OYL_ADMIN_PASSWORD` (clave del admin demo).
+
+Sin Docker (requiere JDK 21 y un PostgreSQL con la base `oyl_core`):
+```bash
+cd backend/ms-core
+DB_URL=jdbc:postgresql://localhost:5436/oyl_core DB_USERNAME=oyl_core DB_PASSWORD=... ./gradlew bootRun
+./gradlew test           # PostgreSQL 16 embebido, no requiere Docker
+```
+- Base de datos: **PostgreSQL 16**, esquema versionado con **Flyway** (`src/main/resources/db/migration/V1__init_core.sql`);
+  Hibernate solo valida (`ddl-auto: validate`). Ya no se usa H2 ni `/h2-console`.
+- Datos semilla (admin demo, categorías, tiendas, 11 productos con QR `OYL-P-0001`…): una sola vez, desactivable con `OYL_DEMO_SEED=false`.
+- Variables de entorno: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `OYL_JWT_SECRET` (≥32 caracteres,
+  **obligatorio cambiar fuera de dev**), `OYL_ADMIN_PASSWORD`, `OYL_DEMO_SEED`, `OYL_UPLOADS_DIR`, `SERVER_PORT` (8084).
 
 ## Endpoints (`/api/v1`)
 | Método | Ruta | Acceso |
@@ -24,12 +35,13 @@ export JAVA_HOME=/ruta/a/jdk-21
 | PATCH | `/orders/{id}/status` | ADMINISTRADOR |
 | GET/POST | `/inventory?lowStock=`, `/inventory/movements` (idempotente por `localId`) | ADMINISTRADOR |
 | GET/POST | `/notifications`, `/notifications/{id}/read`, `/devices/fcm-token` | autenticado |
+| GET | `/actuator/health` | público |
 
 Errores JSON `{code, message, details}`; stock insuficiente → **409 `STOCK_INSUFICIENTE`** con detalle por producto.
 
 ## Diseño
 - JWT HS256 (Spring Security OAuth2 Resource Server + Nimbus), sesión stateless, BCrypt, claim `role` → `ROLE_*`.
-- Pedido transaccional con bloqueo pesimista (`SELECT … FOR UPDATE` ordenado por id) → sin sobreventa (probado con 8 pedidos simultáneos por la última unidad).
+- Pedido transaccional con bloqueo pesimista (`SELECT … FOR UPDATE` ordenado por id) → sin sobreventa (probado con pedidos simultáneos por la última unidad).
 - Cancelar un pedido repone stock; transiciones de estado validadas.
 - Push: `LoggingPushSender` simula FCM (solo log). **Pendiente:** Firebase Admin SDK con credenciales de servicio (paso manual, fuera del repo).
 - Sin Swagger/OpenAPI en esta versión.

@@ -51,12 +51,13 @@ propia contraseña y su propio volumen**. No comparten base ni esquema.
 
 - Docker Engine o Docker Desktop con Docker Compose v2.
 - Para desarrollo sin Docker: JDK 21, Maven 3.9+, Gradle (wrapper incluido) y PostgreSQL 15+.
-- Para la app: Android Studio (AGP 9.4.1, Kotlin 2.4.21, `compileSdk 37`, `minSdk 26`).
+- Para la app: Android Studio reciente compatible con **AGP 9.4.1** (si abre con error de versión, actualiza Android Studio), Gradle 9.8.2 (wrapper), Kotlin 2.4.21, Hilt 2.60.1, `compileSdk 37`, `minSdk 26`, JDK 17+.
+  Nota: las dependencias actuales de AndroidX exigen `compileSdk 37` y AGP ≥ 9.1; **no bajar AGP a 8.x**.
 
 ## Ejecutar el backend
 
 ```bash
-cp .env.example .env          # 1. ajustar contraseñas y secretos
+cp .env.example .env          # 1. ajustar contraseñas y secretos (.env está en .gitignore)
 docker compose up --build     # 2. compilar y levantar todo
 ```
 

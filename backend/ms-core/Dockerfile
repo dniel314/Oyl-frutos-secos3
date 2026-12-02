@@ -1,5 +1,5 @@
 # =====================================================================
-# ms-core: backend integral (Kotlin + Spring Boot 3) sobre PostgreSQL.
+# ms-core: backend integral (Kotlin + Spring Boot 4) sobre PostgreSQL.
 # Build multi-stage con Gradle Wrapper: no requiere compilar antes.
 # =====================================================================
 FROM gradle:9.8.2-jdk21 AS build

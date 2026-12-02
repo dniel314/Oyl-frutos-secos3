@@ -11,11 +11,14 @@ En la propuesta inicial se mencionó Spring Boot `4.2.0`. Técnicamente:
 1. **Spring Boot 4.x no existe en el canal estable GA (General Availability)** en los repositorios oficiales de Maven Central.
 2. **Spring Cloud**: Las herramientas de Spring Cloud (Eureka y Gateway) dependen de matrices estrictas de compatibilidad (*Release Trains*). No existe ningún Release Train oficial de Spring Cloud compatible con versiones 4.x prelanzamiento.
 
+> **Nota:** los módulos Maven (Eureka, gateway, ms-usuarios/productos/ventas) usan Spring Boot 3.3.5.
+> `ms-core` (Gradle/Kotlin) usa Spring Boot 4.1.2 y no depende de Spring Cloud; se comunica solo vía el gateway.
+
 ### Matriz Oficial Seleccionada
 Para cumplir con los más altos estándares empresariales y académicos sin depender de artefactos inestables:
 * **Java 21 LTS** (Eclipse Adoptium OpenJDK 21): Permite el aprovechamiento de Records inmutables, Pattern Matching y Virtual Threads.
 * **Spring Boot 3.3.5**: Versión GA de soporte extendido basada en Spring Framework 6 y Jakarta EE 10.
-* **Spring Cloud 2023.0.4 (*Leyton*)**: Matriz oficial 100% compatible con Spring Boot 3.3.x.
+* **Spring Cloud 2023.0.3 (*Leyton*)**: Matriz oficial 100% compatible con Spring Boot 3.3.x.
 * **PostgreSQL JDBC 42.7.4**: Conector de alto rendimiento para bases de datos relacionales.
 * **Flyway 10.x**: Motor de control de versiones y migraciones de esquemas SQL.
 
