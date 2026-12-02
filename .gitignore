@@ -30,3 +30,14 @@ backend/build/
 **/.kotlin/
 *.log
 backend/uploads/
+
+# Variables de entorno y secretos locales (usar .env.example como plantilla)
+.env
+.env.*
+!.env.example
+**/.env
+!**/.env.example
+local.properties
+*.pem
+*.p12
+service-account*.json
