@@ -1,0 +1,8 @@
+oyl:
+  jwt:
+    secret: test-only-secret-0123456789abcdefghijklmnop
+  internal:
+    token: test-internal-token
+  services:
+    load-balanced: false
+spring.cloud.discovery.enabled: false

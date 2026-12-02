@@ -1,19 +1,20 @@
 server:
-  port: 8761
-
+  port: ${SERVER_PORT:8761}
 spring:
   application:
     name: eureka-server
-
 eureka:
   instance:
-    hostname: localhost
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
   client:
     register-with-eureka: false
     fetch-registry: false
     service-url:
       defaultZone: http://${eureka.instance.hostname}:${server.port}/eureka/
-
+  server:
+    # Entorno de desarrollo: sin "self preservation" las instancias caídas desaparecen rápido del panel.
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 10000
 management:
   endpoints:
     web:

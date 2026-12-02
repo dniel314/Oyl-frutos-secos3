@@ -1,23 +1,43 @@
-CREATE TABLE IF NOT EXISTS categorias (
-    id BIGSERIAL PRIMARY KEY,
-    nombre VARCHAR(100) NOT NULL UNIQUE,
-    descripcion VARCHAR(255),
-    activo BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+-- ms-productos · base exclusiva oyl_productos
+CREATE TABLE category (
+    id   BIGSERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL UNIQUE
 );
 
-CREATE TABLE IF NOT EXISTS productos (
-    id BIGSERIAL PRIMARY KEY,
-    nombre VARCHAR(150) NOT NULL,
-    descripcion TEXT,
-    precio NUMERIC(12, 2) NOT NULL,
-    stock INTEGER NOT NULL DEFAULT 0,
-    imagen_url VARCHAR(500),
-    categoria_id BIGINT REFERENCES categorias(id),
-    activo BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+CREATE TABLE product (
+    id           BIGSERIAL PRIMARY KEY,
+    name         VARCHAR(255)  NOT NULL,
+    category_id  BIGINT        NOT NULL REFERENCES category (id),
+    description  VARCHAR(1000) NOT NULL,
+    price        BIGINT        NOT NULL CHECK (price > 0),
+    presentation VARCHAR(255)  NOT NULL,
+    weight_grams INTEGER       NOT NULL,
+    origin       VARCHAR(255)  NOT NULL,
+    image_url    VARCHAR(255),
+    stock        INTEGER       NOT NULL CHECK (stock >= 0),
+    min_stock    INTEGER       NOT NULL,
+    active       BOOLEAN       NOT NULL DEFAULT TRUE,
+    qr_code      VARCHAR(255) UNIQUE,
+    updated_at   TIMESTAMP(6) WITH TIME ZONE NOT NULL
+);
+CREATE INDEX idx_product_category_id ON product (category_id);
+
+CREATE TABLE stock_movement (
+    id              BIGSERIAL PRIMARY KEY,
+    local_id        VARCHAR(255) NOT NULL UNIQUE,
+    product_id      BIGINT       NOT NULL REFERENCES product (id),
+    type            VARCHAR(20)  NOT NULL,
+    quantity        INTEGER      NOT NULL,
+    resulting_stock INTEGER      NOT NULL,
+    created_at      TIMESTAMP(6) WITH TIME ZONE NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_productos_categoria ON productos(categoria_id);
-CREATE INDEX IF NOT EXISTS idx_productos_nombre ON productos(nombre);
+CREATE TABLE store (
+    id      BIGSERIAL PRIMARY KEY,
+    name    VARCHAR(255)     NOT NULL,
+    address VARCHAR(255)     NOT NULL,
+    lat     DOUBLE PRECISION NOT NULL,
+    lng     DOUBLE PRECISION NOT NULL,
+    hours   VARCHAR(255)     NOT NULL,
+    type    VARCHAR(20)      NOT NULL
+);

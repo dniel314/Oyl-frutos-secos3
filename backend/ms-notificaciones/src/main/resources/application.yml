@@ -1,0 +1,39 @@
+server:
+  port: ${SERVER_PORT:8084}
+  shutdown: graceful
+spring:
+  application:
+    name: ms-notificaciones
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/oyl_notificaciones}
+    username: ${DB_USERNAME:oyl_notificaciones}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+oyl:
+  jwt:
+    secret: ${OYL_JWT_SECRET:}
+    ttl-hours: 12
+  internal:
+    token: ${OYL_INTERNAL_TOKEN:}
+  services:
+    load-balanced: ${OYL_SERVICES_LB:true}
+    usuarios-url: ${MS_USUARIOS_URL:http://ms-usuarios}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

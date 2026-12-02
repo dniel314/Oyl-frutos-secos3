@@ -1,15 +1,13 @@
-CREATE TABLE IF NOT EXISTS usuarios (
-    id BIGSERIAL PRIMARY KEY,
-    nombre VARCHAR(100) NOT NULL,
-    apellido VARCHAR(100) NOT NULL,
-    email VARCHAR(150) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    telefono VARCHAR(20),
-    direccion VARCHAR(255),
-    rol VARCHAR(50) NOT NULL DEFAULT 'ROLE_CLIENTE',
-    activo BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+-- ms-usuarios · base exclusiva oyl_usuarios
+CREATE TABLE users (
+    id            BIGSERIAL PRIMARY KEY,
+    name          VARCHAR(60)  NOT NULL,
+    alias         VARCHAR(20)  NOT NULL UNIQUE,
+    email         VARCHAR(255) NOT NULL UNIQUE,
+    phone         VARCHAR(30)  NOT NULL,
+    address       VARCHAR(255),
+    avatar_id     INTEGER,
+    password_hash VARCHAR(255) NOT NULL,
+    role          VARCHAR(20)  NOT NULL,
+    created_at    TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT now()
 );
-
-CREATE INDEX IF NOT EXISTS idx_usuarios_email ON usuarios(email);

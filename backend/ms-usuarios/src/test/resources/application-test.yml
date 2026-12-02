@@ -1,0 +1,18 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+eureka:
+  client:
+    enabled: false
+spring.cloud.discovery.enabled: false
+oyl:
+  jwt:
+    secret: test-only-secret-0123456789abcdefghijklmnop
+    ttl-hours: 2
+  internal:
+    token: test-internal-token
+  services:
+    load-balanced: false
+  demo-admin-password: AdminTest123
+  demo-seed: true
