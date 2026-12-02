@@ -24,6 +24,8 @@ data class LoginUiState(
     val loginError: FieldError? = null,
     val passwordError: FieldError? = null,
     val authError: AuthError? = null,
+    /** Mensaje real del backend (validación o error del servidor). */
+    val authMessage: String? = null,
     val loading: Boolean = false,
     val success: Boolean = false,
 )
@@ -45,13 +47,13 @@ class LoginViewModel @Inject constructor(private val auth: AuthRepository) : Vie
             _state.update { it.copy(loginError = loginErr, passwordError = passErr) }
             return
         }
-        _state.update { it.copy(loading = true, authError = null) }
+        _state.update { it.copy(loading = true, authError = null, authMessage = null) }
         viewModelScope.launch {
             try {
                 auth.login(s.login, s.password, s.role)
                 _state.update { it.copy(loading = false, success = true) }
             } catch (e: AuthException) {
-                _state.update { it.copy(loading = false, authError = e.error, password = "") }
+                _state.update { it.copy(loading = false, authError = e.error, authMessage = e.detail, password = "") }
             }
         }
     }
@@ -62,6 +64,7 @@ data class RegisterUiState(
     val avatarId: Int? = 0,
     val errors: Map<String, FieldError> = emptyMap(),
     val authError: AuthError? = null,
+    val authMessage: String? = null,
     val loading: Boolean = false,
     val success: Boolean = false,
 )
@@ -83,13 +86,13 @@ class RegisterViewModel @Inject constructor(private val auth: AuthRepository) : 
             _state.update { it.copy(errors = errors) }
             return
         }
-        _state.update { it.copy(loading = true) }
+        _state.update { it.copy(loading = true, authError = null, authMessage = null) }
         viewModelScope.launch {
             try {
                 auth.register(s.form, s.avatarId)
                 _state.update { it.copy(loading = false, success = true) }
             } catch (e: AuthException) {
-                _state.update { it.copy(loading = false, authError = e.error) }
+                _state.update { it.copy(loading = false, authError = e.error, authMessage = e.detail) }
             }
         }
     }

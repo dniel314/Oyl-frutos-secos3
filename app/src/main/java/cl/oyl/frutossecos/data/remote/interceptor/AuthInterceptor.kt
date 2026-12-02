@@ -11,12 +11,19 @@ class TokenHolder @Inject constructor() {
     @Volatile var token: String? = null
 }
 
-/** Agrega "Authorization: Bearer <jwt>" cuando hay sesión. */
+/**
+ * Agrega `Authorization: Bearer <jwt>` a cada petición Retrofit cuando hay sesión.
+ * No lo envía a /auth/ (endpoints públicos: un token vencido haría fallar el login)
+ * ni cuando el token es de una sesión solo local.
+ */
 class AuthInterceptor @Inject constructor(private val tokenHolder: TokenHolder) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
         val token = tokenHolder.token
-        val request = if (token.isNullOrBlank()) chain.request()
-        else chain.request().newBuilder().header("Authorization", "Bearer $token").build()
-        return chain.proceed(request)
+        val isPublic = request.url.encodedPath.contains("/auth/")
+        if (token.isNullOrBlank() || token.startsWith(LOCAL_PREFIX) || isPublic) return chain.proceed(request)
+        return chain.proceed(request.newBuilder().header("Authorization", "Bearer $token").build())
     }
+
+    companion object { const val LOCAL_PREFIX = "local-" }
 }

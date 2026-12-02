@@ -53,4 +53,10 @@ interface OrderDao {
 
     @Query("SELECT * FROM order_items WHERE orderId = :orderId")
     suspend fun getItems(orderId: Long): List<OrderItemEntity>
+
+    @Query("DELETE FROM order_items WHERE orderId = :orderId")
+    suspend fun deleteItems(orderId: Long)
+
+    @Query("DELETE FROM orders WHERE number = :number AND id != :id")
+    suspend fun deleteByNumberExcept(number: String, id: Long)
 }

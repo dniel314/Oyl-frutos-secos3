@@ -1,5 +1,7 @@
 package cl.oyl.frutossecos.feature.profile
 
+import cl.oyl.frutossecos.data.remote.ApiException
+import cl.oyl.frutossecos.core.ui.components.toUiMessage
 import cl.oyl.frutossecos.core.ui.theme.OylDimens
 import android.Manifest
 import android.content.Intent
@@ -79,12 +81,12 @@ class ProfileViewModel @Inject constructor(
     private val profile: ProfileRepository,
     private val diagnostics: BackendDiagnostics,
 ) : ViewModel() {
-    /** Estado de los cuatro microservicios; null = aún sin comprobar. */
+    /** Estado del gateway y los microservicios; null = aún sin comprobar. */
     val services = MutableStateFlow<List<ServiceStatus>?>(null)
     val checking = MutableStateFlow(false)
     val backendEnabled: Boolean get() = BuildConfig.USE_REMOTE_REPOSITORIES
 
-    /** Consulta /actuator/health de cada servicio (ms-usuarios, productos, ventas y core). */
+    /** Comprueba el gateway y cada microservicio a través de él (ver [BackendDiagnostics]). */
     fun checkServices() {
         if (checking.value) return
         checking.value = true
@@ -107,12 +109,18 @@ class ProfileViewModel @Inject constructor(
         errors.value = e
         if (e.isNotEmpty()) return
         viewModelScope.launch {
-            profile.update(base.copy(name = name, phone = phone, address = address, avatarId = avatarId))
-            message.value = UiMessage(R.string.profile_saved)
+            try {
+                profile.update(base.copy(name = name, phone = phone, address = address, avatarId = avatarId))
+                message.value = UiMessage(R.string.profile_saved)
+            } catch (e: ApiException) {
+                message.value = e.toUiMessage()
+            }
         }
     }
 
-    fun setNotifications(base: User, enabled: Boolean) = viewModelScope.launch { profile.update(base.copy(notificationsEnabled = enabled)) }
+    fun setNotifications(base: User, enabled: Boolean) = viewModelScope.launch {
+        try { profile.update(base.copy(notificationsEnabled = enabled)) } catch (e: ApiException) { message.value = e.toUiMessage() }
+    }
 }
 
 @Composable

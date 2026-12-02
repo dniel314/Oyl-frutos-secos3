@@ -1,5 +1,10 @@
 package cl.oyl.frutossecos.feature.notifications
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import cl.oyl.frutossecos.core.ui.components.MessageEffect
+import cl.oyl.frutossecos.core.ui.components.UiMessage
+import cl.oyl.frutossecos.data.remote.ApiException
+import cl.oyl.frutossecos.core.ui.components.toUiMessage
 import cl.oyl.frutossecos.core.ui.theme.OylDimens
 import android.Manifest
 import android.content.pm.PackageManager
@@ -78,8 +83,22 @@ class NotificationsViewModel @Inject constructor(
         if (s == null) flowOf(NotificationsUiState(false)) else repo.observe(s.userId).map { NotificationsUiState(false, it) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotificationsUiState())
 
-    fun markRead(n: AppNotification) = viewModelScope.launch { auth.session.first()?.let { repo.markRead(it.userId, n.id) } }
-    fun markAll() = viewModelScope.launch { auth.session.first()?.let { repo.markAllRead(it.userId) } }
+    val message = MutableStateFlow<UiMessage?>(null)
+
+    init {
+        viewModelScope.launch {
+            // Bandeja al día al abrir; sin red se muestra la copia local sin aviso.
+            try { auth.session.first()?.let { repo.refresh(it.userId) } } catch (e: ApiException) { if (!e.isConnectivity) message.value = e.toUiMessage() }
+        }
+    }
+
+    fun markRead(n: AppNotification) = guarded { repo.markRead(it, n.id) }
+    fun markAll() = guarded { repo.markAllRead(it) }
+
+    private fun guarded(block: suspend (Long) -> Unit) = viewModelScope.launch {
+        val userId = auth.session.first()?.userId ?: return@launch
+        try { block(userId) } catch (e: ApiException) { message.value = e.toUiMessage() }
+    }
 }
 
 /** Ruta de destino de una notificación (con ?id= si corresponde). */
@@ -88,6 +107,8 @@ fun AppNotification.destination(): String? = targetRoute?.let { r -> if (targetI
 @Composable
 fun NotificationsScreen(onOpen: (String) -> Unit, vm: NotificationsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val msg by vm.message.collectAsStateWithLifecycle()
+    MessageEffect(msg) { vm.message.value = null }
     val context = LocalContext.current
     var granted by remember {
         mutableStateOf(Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)

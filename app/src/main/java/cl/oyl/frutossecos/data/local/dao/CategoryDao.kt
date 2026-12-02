@@ -22,4 +22,7 @@ interface CategoryDao {
 
     @Query("SELECT * FROM categories WHERE id = :id")
     suspend fun getById(id: Long): CategoryEntity?
+
+    @Query("DELETE FROM categories WHERE id NOT IN (:ids) AND id NOT IN (SELECT categoryId FROM products)")
+    suspend fun deleteUnusedNotIn(ids: List<Long>)
 }

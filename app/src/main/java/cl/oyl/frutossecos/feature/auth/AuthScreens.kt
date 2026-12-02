@@ -63,8 +63,9 @@ import cl.oyl.frutossecos.data.repository.AuthError
 import cl.oyl.frutossecos.domain.model.Role
 
 @Composable
-fun authErrorText(e: AuthError?): String? = when (e) {
+fun authErrorText(e: AuthError?, serverMessage: String? = null): String? = when (e) {
     null -> null
+    AuthError.VALIDATION, AuthError.SERVER -> serverMessage ?: stringResource(R.string.state_error_generic)
     AuthError.INVALID_CREDENTIALS -> stringResource(R.string.error_invalid_credentials)
     AuthError.ALIAS_TAKEN -> stringResource(R.string.error_alias_taken)
     AuthError.EMAIL_TAKEN -> stringResource(R.string.error_email_taken)
@@ -150,7 +151,7 @@ fun LoginScreen(onLoggedIn: () -> Unit, onRegister: () -> Unit, vm: LoginViewMod
         }
         OylTextField(s.login, vm::onLogin, stringResource(R.string.field_alias_or_email), error = s.loginError, keyboardType = KeyboardType.Email)
         PasswordField(s.password, vm::onPassword, stringResource(R.string.field_password), error = s.passwordError)
-        authErrorText(s.authError)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        authErrorText(s.authError, s.authMessage)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         if (s.role == Role.ADMINISTRADOR) {
             Text(stringResource(R.string.login_admin_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -181,7 +182,7 @@ fun RegisterScreen(onRegistered: () -> Unit, onLogin: () -> Unit, vm: RegisterVi
         PasswordField(f.password, { v -> vm.update("password") { it.copy(password = v) } }, stringResource(R.string.field_password), error = s.errors["password"])
         OylTextField(f.phone, { v -> vm.update("phone") { it.copy(phone = v) } }, stringResource(R.string.field_phone), error = s.errors["phone"], keyboardType = KeyboardType.Phone, supporting = stringResource(R.string.field_phone_help))
         OylTextField(f.address, { v -> vm.update("address") { it.copy(address = v) } }, stringResource(R.string.field_address_optional))
-        authErrorText(s.authError)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        authErrorText(s.authError, s.authMessage)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         PrimaryButton(stringResource(R.string.action_register), vm::submit, loading = s.loading)
         TextButton(onClick = onLogin, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.action_have_account)) }
     }

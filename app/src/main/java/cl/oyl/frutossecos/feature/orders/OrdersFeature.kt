@@ -39,6 +39,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import cl.oyl.frutossecos.R
+import cl.oyl.frutossecos.data.remote.ApiException
+import cl.oyl.frutossecos.core.ui.components.toUiMessage
 import cl.oyl.frutossecos.core.ui.components.EmptyState
 import cl.oyl.frutossecos.core.ui.components.LoadingState
 import cl.oyl.frutossecos.core.ui.components.MessageEffect
@@ -92,6 +94,8 @@ class OrdersViewModel @Inject constructor(
     val selectedId = MutableStateFlow(savedStateHandle.get<String>("id")?.toLongOrNull()?.takeIf { it > 0 })
     val message = MutableStateFlow<UiMessage?>(null)
 
+    init { refresh() }
+
     val state: StateFlow<OrdersUiState> = auth.session.flatMapLatest { s ->
         if (s == null) return@flatMapLatest flowOf(OrdersUiState(loading = false))
         val list = status.flatMapLatest { st -> orders.observeOrders(s.userId, s.role, st) }
@@ -120,7 +124,14 @@ class OrdersViewModel @Inject constructor(
             message.value = UiMessage(R.string.orders_status_updated)
         } catch (e: InvalidTransitionException) {
             message.value = UiMessage(R.string.orders_invalid_transition)
+        } catch (e: ApiException) {
+            message.value = e.toUiMessage()
         }
+    }
+
+    /** Trae los pedidos del servidor al abrir la pantalla (sin red se muestra la copia local). */
+    fun refresh() = viewModelScope.launch {
+        try { orders.refresh() } catch (e: ApiException) { if (!e.isConnectivity) message.value = e.toUiMessage() }
     }
 }
 

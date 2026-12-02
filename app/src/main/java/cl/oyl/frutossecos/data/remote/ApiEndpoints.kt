@@ -2,30 +2,34 @@ package cl.oyl.frutossecos.data.remote
 
 import cl.oyl.frutossecos.BuildConfig
 
-/**
- * Direcciones de los cuatro microservicios, centralizadas en un solo lugar.
- *
- * - [usuario] / [producto] / [venta] / [core] permiten probar cada servicio por
- *   separado; por defecto pasan por el API Gateway, que es el único punto de
- *   entrada publicado (puerto 8080) y enruta a cada microservicio.
- * - Sirve tanto para el emulador (10.0.2.2) como para un dispositivo físico
- *   (IP LAN del computador). La IP se configura en gradle.properties
- *   (OYL_DEV_HOST) o en local.properties (oylDevHost) sin tocar el código.
- */
+/** Un microservicio visto desde la app (todos se consumen a través del gateway). */
 data class ServiceEndpoint(val name: String, val baseUrl: String)
 
+/**
+ * Dirección del backend, en un solo lugar.
+ *
+ * La app habla SOLO con el API Gateway (puerto 8080), que enruta a cada microservicio
+ * registrado en Eureka. El host se configura sin tocar código:
+ *  - Emulador: `10.0.2.2` (valor por defecto).
+ *  - Teléfono físico por USB: `oylDevHost=localhost` en local.properties + `adb reverse tcp:8080 tcp:8080`.
+ *  - Teléfono por WiFi: `oylDevHost=192.168.x.x` (IP LAN del computador con Docker).
+ */
 object ApiEndpoints {
-    /** Host del computador que ejecuta Docker. */
-    val host: String get() = BuildConfig.API_HOST
+    /** Base de Retrofit, por ejemplo `http://10.0.2.2:8080/api/v1/`. */
+    val baseUrl: String get() = BuildConfig.API_BASE_URL
 
-    private fun url(port: Int) = "http://$host:$port/"
+    /** Raíz del gateway (sin /api/v1/), usada para imágenes y diagnóstico. */
+    val gatewayRoot: String get() = baseUrl.substringBefore("api/v1/")
 
-    val gateway: ServiceEndpoint get() = ServiceEndpoint("api-gateway", url(BuildConfig.API_GATEWAY_PORT))
-    val usuario: ServiceEndpoint get() = ServiceEndpoint("ms-usuarios", url(BuildConfig.API_USUARIOS_PORT))
-    val producto: ServiceEndpoint get() = ServiceEndpoint("ms-productos", url(BuildConfig.API_PRODUCTOS_PORT))
-    val venta: ServiceEndpoint get() = ServiceEndpoint("ms-ventas", url(BuildConfig.API_VENTAS_PORT))
-    val core: ServiceEndpoint get() = ServiceEndpoint("ms-core", url(BuildConfig.API_CORE_PORT))
+    val gateway: ServiceEndpoint get() = ServiceEndpoint("api-gateway", gatewayRoot)
 
-    /** Servicios que la app puede probar directamente (diagnóstico y sincronización). */
-    val all: List<ServiceEndpoint> get() = listOf(usuario, producto, venta, core)
+    /**
+     * Convierte la ruta relativa de una imagen subida (`/uploads/x.jpg`) en URL absoluta del gateway.
+     * Las URL absolutas o nulas se devuelven sin cambios.
+     */
+    fun absoluteImageUrl(url: String?): String? = when {
+        url.isNullOrBlank() -> null
+        url.startsWith("http://") || url.startsWith("https://") -> url
+        else -> gatewayRoot.trimEnd('/') + "/" + url.trimStart('/')
+    }
 }

@@ -6,6 +6,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.oyl.frutossecos.R
+import cl.oyl.frutossecos.data.remote.ApiException
+import cl.oyl.frutossecos.core.ui.components.toUiMessage
 import cl.oyl.frutossecos.core.ui.components.UiMessage
 import cl.oyl.frutossecos.data.repository.InventoryRepository
 import cl.oyl.frutossecos.data.repository.ProductDraft
@@ -102,8 +104,12 @@ class AdminProductsViewModel @Inject constructor(
     fun update(transform: (ProductForm) -> ProductForm) { form.value = form.value?.let(transform) }
 
     fun toggleActive(p: Product) = viewModelScope.launch {
-        products.setActive(p.id, !p.active)
-        message.value = UiMessage(if (p.active) R.string.admin_product_deactivated else R.string.admin_product_activated, p.name)
+        try {
+            products.setActive(p.id, !p.active)
+            message.value = UiMessage(if (p.active) R.string.admin_product_deactivated else R.string.admin_product_activated, p.name)
+        } catch (e: ApiException) {
+            message.value = e.toUiMessage()
+        }
     }
 
     /** Copia la imagen elegida al almacenamiento interno de la app (sobrevive a permisos temporales del selector). */
@@ -134,16 +140,21 @@ class AdminProductsViewModel @Inject constructor(
         if (errors.isNotEmpty()) { form.value = f.copy(errors = errors); return }
         form.value = f.copy(errors = emptyMap(), saving = true)
         viewModelScope.launch {
-            products.save(
-                ProductDraft(
-                    id = f.id, name = f.name, categoryId = f.categoryId!!, description = f.description,
-                    price = f.price.trim().toLong(), presentation = f.presentation, weightGrams = f.weightGrams.trim().toInt(),
-                    origin = f.origin.ifBlank { "Chile" }, imagePath = f.newImagePath,
-                    stock = f.stock.trim().toInt(), minStock = f.minStock.trim().toInt(), active = f.active,
+            try {
+                products.save(
+                    ProductDraft(
+                        id = f.id, name = f.name, categoryId = f.categoryId!!, description = f.description,
+                        price = f.price.trim().toLong(), presentation = f.presentation, weightGrams = f.weightGrams.trim().toInt(),
+                        origin = f.origin.ifBlank { "Chile" }, imagePath = f.newImagePath,
+                        stock = f.stock.trim().toInt(), minStock = f.minStock.trim().toInt(), active = f.active,
+                    )
                 )
-            )
-            form.value = null
-            message.value = UiMessage(R.string.admin_product_saved, f.name.trim())
+                form.value = null
+                message.value = UiMessage(R.string.admin_product_saved, f.name.trim())
+            } catch (e: ApiException) {
+                form.value = form.value?.copy(saving = false)
+                message.value = e.toUiMessage()
+            }
         }
     }
 }
@@ -187,6 +198,8 @@ class AdminInventoryViewModel @Inject constructor(
                 message.value = UiMessage(R.string.inventory_adjusted, "${p.name}: $stock")
             } catch (e: StockException) {
                 message.value = UiMessage(R.string.inventory_not_enough, p.stock.toString())
+            } catch (e: ApiException) {
+                message.value = e.toUiMessage()
             }
         }
         return true

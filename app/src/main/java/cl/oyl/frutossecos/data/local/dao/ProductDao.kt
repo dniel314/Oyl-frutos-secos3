@@ -57,4 +57,8 @@ interface ProductDao {
 
     @Query("SELECT * FROM products")
     suspend fun all(): List<ProductEntity>
+
+    /** Quita de la caché los productos que el backend ya no tiene. */
+    @Query("DELETE FROM products WHERE id NOT IN (:ids)")
+    suspend fun deleteNotIn(ids: List<Long>)
 }

@@ -17,12 +17,18 @@ import cl.oyl.frutossecos.domain.model.User
 import kotlinx.coroutines.flow.Flow
 
 /*
- * Contratos de datos. En esta versión todas las implementaciones son Local (Room/SQLite);
- * las Remote (Retrofit + JWT contra el backend Spring Boot) se agregarán sin cambiar la UI.
+ * Contratos de datos. Implementaciones:
+ *  - Remote (por defecto): Retrofit + OkHttp contra el API Gateway, con Room como caché.
+ *  - Local: 100 % Room/SQLite (modo sin backend y pruebas JVM).
+ * Las pantallas solo conocen estas interfaces.
  */
 
-enum class AuthError { INVALID_CREDENTIALS, ALIAS_TAKEN, EMAIL_TAKEN, CONNECTION }
-class AuthException(val error: AuthError) : Exception(error.name)
+/**
+ * Errores de autenticación. CONNECTION = sin red / timeout (único caso de "Sin conexión").
+ * VALIDATION y SERVER llevan el mensaje real del backend en [AuthException.detail].
+ */
+enum class AuthError { INVALID_CREDENTIALS, ALIAS_TAKEN, EMAIL_TAKEN, CONNECTION, VALIDATION, SERVER }
+class AuthException(val error: AuthError, val detail: String? = null) : Exception(detail ?: error.name)
 
 /** Errores de negocio de pedidos e inventario. */
 class StockException(val issues: List<StockIssue>) : Exception("Stock insuficiente")
@@ -38,6 +44,8 @@ interface ProductRepository {
     suspend fun findByQr(raw: String): Product?
     suspend fun save(draft: ProductDraft): Long
     suspend fun setActive(id: Long, active: Boolean)
+    /** Descarga catálogo y categorías del backend (no-op en modo local). */
+    suspend fun refresh() {}
 }
 
 data class ProductDraft(
@@ -73,16 +81,21 @@ interface OrderRepository {
     fun observeItems(orderId: Long): Flow<List<OrderItem>>
     fun observePendingCount(): Flow<Int>
     suspend fun updateStatus(orderId: Long, status: OrderStatus)
+    /** Descarga los pedidos visibles para la sesión (no-op en modo local). */
+    suspend fun refresh() {}
 }
 
 interface InventoryRepository {
     /** Registra una entrada/salida. Devuelve el nuevo stock. */
     suspend fun adjust(productId: Long, type: MovementType, quantity: Int): Int
     fun observePendingMovements(): Flow<Int>
+    /** Reenvía la cola de movimientos pendientes. Devuelve cuántos se sincronizaron. */
+    suspend fun flush(): Int = 0
 }
 
 interface StoreRepository {
     fun observeStores(): Flow<List<Store>>
+    suspend fun refresh() {}
 }
 
 interface NotificationRepository {
@@ -90,6 +103,7 @@ interface NotificationRepository {
     fun observeUnreadCount(userId: Long): Flow<Int>
     suspend fun markRead(userId: Long, id: Long)
     suspend fun markAllRead(userId: Long)
+    suspend fun refresh(userId: Long) {}
 }
 
 interface ProfileRepository {

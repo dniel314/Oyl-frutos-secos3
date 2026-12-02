@@ -19,4 +19,7 @@ interface StoreDao {
 
     @Query("SELECT * FROM stores ORDER BY type, name")
     suspend fun all(): List<StoreEntity>
+
+    @Query("DELETE FROM stores WHERE id NOT IN (:ids)")
+    suspend fun deleteNotIn(ids: List<Long>)
 }

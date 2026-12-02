@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import androidx.room.Update
 import cl.oyl.frutossecos.data.local.entity.UserEntity
 import cl.oyl.frutossecos.domain.model.Role
@@ -37,4 +38,11 @@ interface UserDao {
 
     @Query("SELECT id FROM users WHERE role = :role")
     suspend fun idsByRole(role: Role): List<Long>
+
+    /** Caché del backend: la fila con [id] es la oficial; se eliminan copias locales con el mismo alias/correo. */
+    @Query("DELETE FROM users WHERE id != :id AND (alias = :alias COLLATE NOCASE OR email = :email COLLATE NOCASE)")
+    suspend fun deleteConflicting(id: Long, alias: String, email: String)
+
+    @Upsert
+    suspend fun upsert(user: UserEntity)
 }

@@ -3,6 +3,8 @@ package cl.oyl.frutossecos.feature.cart
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.oyl.frutossecos.R
+import cl.oyl.frutossecos.data.remote.ApiException
+import cl.oyl.frutossecos.core.ui.components.toUiMessage
 import cl.oyl.frutossecos.core.ui.components.UiMessage
 import cl.oyl.frutossecos.data.repository.AuthRepository
 import cl.oyl.frutossecos.data.repository.CartRepository
@@ -114,6 +116,10 @@ class CheckoutViewModel @Inject constructor(
             } catch (e: EmptyCartException) {
                 submit.value = SubmitState()
                 message.value = UiMessage(R.string.cart_empty)
+            } catch (e: ApiException) {
+                // Sin red → "Sin conexión"; error del servidor (p. ej. ADDRESS_REQUIRED) → su mensaje.
+                submit.value = SubmitState()
+                message.value = e.toUiMessage()
             }
         }
     }

@@ -23,6 +23,7 @@ import cl.oyl.frutossecos.data.repository.remote.RemoteAuthRepository
 import cl.oyl.frutossecos.data.repository.remote.RemoteInventoryRepository
 import cl.oyl.frutossecos.data.repository.remote.RemoteNotificationRepository
 import cl.oyl.frutossecos.data.repository.remote.RemoteOrderRepository
+import cl.oyl.frutossecos.data.repository.remote.RemoteProfileRepository
 import cl.oyl.frutossecos.data.repository.remote.RemoteProductRepository
 import cl.oyl.frutossecos.data.repository.remote.RemoteStoreRepository
 import dagger.Module
@@ -32,11 +33,12 @@ import dagger.hilt.components.SingletonComponent
 
 /**
  * Elige la implementación de cada repositorio:
- * - `USE_REMOTE_REPOSITORIES=true` (por defecto): backend real vía Retrofit,
- *   con Room como caché offline. Las pantallas y ViewModels no cambian.
+ * - `USE_REMOTE_REPOSITORIES=true` (por defecto): backend real vía Retrofit + OkHttp
+ *   (API Gateway), con Room como caché offline. Las pantallas y ViewModels no cambian.
  * - `false`: modo 100 % local con Room/SQLite (comportamiento original).
  *
- * El carrito siempre es local: es un borrador de compra por usuario.
+ * El carrito siempre es local: es un borrador de compra por usuario; el backend lo valida
+ * al confirmar el pedido (POST /orders).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -79,7 +81,8 @@ object RepositoryModule {
         if (useRemote()) remoteImpl else local
 
     @Provides
-    fun profile(local: LocalProfileRepository): ProfileRepository = local
+    fun profile(local: LocalProfileRepository, remoteImpl: RemoteProfileRepository): ProfileRepository =
+        if (useRemote()) remoteImpl else local
 
     @Provides
     fun systemNotifier(impl: AndroidSystemNotifier): SystemNotifier = impl
