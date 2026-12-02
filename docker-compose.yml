@@ -1,312 +1,221 @@
 # =====================================================================
-# OYL Frutos Secos — infraestructura completa
+# OYL Frutos Secos — backend completo (Kotlin + Spring Boot + Spring Cloud)
 # ---------------------------------------------------------------------
-#   docker compose up --build        (levantar)
-#   docker compose down              (detener, CONSERVA los volúmenes)
+#   docker compose up --build --remove-orphans     (levantar)
+#   docker compose down                            (detener, conserva datos)
+#   docker compose down -v                         (detener y BORRAR datos)
 #
-# Cuatro instancias PostgreSQL independientes, una por microservicio.
-# Cada base tiene su contenedor, su usuario, su contraseña y su volumen.
-# Los servicios se descubren por nombre DNS dentro de la red oyl-network
-# y cada microservicio espera a que SU base esté healthy.
+# App Android → api-gateway:8080 (/api/v1/**) → Eureka → microservicio
+#   ms-usuarios       auth (JWT), perfil
+#   ms-productos      catálogo, categorías, tiendas, inventario, imágenes
+#   ms-ventas         carrito, pedidos (llama a productos/usuarios/notificaciones)
+#   ms-notificaciones avisos in-app y tokens de dispositivo
+# Cada microservicio tiene su propia instancia PostgreSQL.
 # =====================================================================
 
 name: oyl
 
+x-postgres: &postgres
+  image: postgres:16-alpine
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -h 127.0.0.1"]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+    start_period: 10s
+  networks: [oyl-network]
+
+x-service-env: &service-env
+  SPRING_PROFILES_ACTIVE: docker
+  EUREKA_URI: http://eureka-server:8761/eureka/
+  OYL_JWT_SECRET: ${OYL_JWT_SECRET:-cambiar-por-un-secreto-aleatorio-de-32-o-mas-caracteres}
+  OYL_INTERNAL_TOKEN: ${OYL_INTERNAL_TOKEN:-cambiar-token-interno-entre-servicios}
+  OYL_DEMO_SEED: ${OYL_DEMO_SEED:-true}
+  JAVA_OPTS: -XX:MaxRAMPercentage=75 -Xss512k
+
+x-service: &service
+  restart: unless-stopped
+  networks: [oyl-network]
+
 services:
-  # ------------------------------------------------------------------
-  # Bases de datos: 4 instancias independientes
-  # ------------------------------------------------------------------
+  # ---------------- Bases de datos (una por microservicio) ----------------
   postgres-usuarios:
-    image: postgres:16-alpine
+    <<: *postgres
     container_name: oyl-postgres-usuarios
-    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_USUARIOS_NAME:-oyl_usuarios}
       POSTGRES_USER: ${DB_USUARIOS_USER:-oyl_usuarios}
       POSTGRES_PASSWORD: ${DB_USUARIOS_PASSWORD:-oyl_usuarios_pw}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "${PORT_DB_USUARIOS:-5433}:5432"
-    volumes:
-      - pg_usuarios_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -h 127.0.0.1"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
-    networks:
-      - oyl-network
+    ports: ["${PORT_DB_USUARIOS:-5433}:5432"]
+    volumes: [pg_usuarios_v2:/var/lib/postgresql/data]
 
   postgres-productos:
-    image: postgres:16-alpine
+    <<: *postgres
     container_name: oyl-postgres-productos
-    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_PRODUCTOS_NAME:-oyl_productos}
       POSTGRES_USER: ${DB_PRODUCTOS_USER:-oyl_productos}
       POSTGRES_PASSWORD: ${DB_PRODUCTOS_PASSWORD:-oyl_productos_pw}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "${PORT_DB_PRODUCTOS:-5434}:5432"
-    volumes:
-      - pg_productos_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -h 127.0.0.1"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
-    networks:
-      - oyl-network
+    ports: ["${PORT_DB_PRODUCTOS:-5434}:5432"]
+    volumes: [pg_productos_v2:/var/lib/postgresql/data]
 
   postgres-ventas:
-    image: postgres:16-alpine
+    <<: *postgres
     container_name: oyl-postgres-ventas
-    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_VENTAS_NAME:-oyl_ventas}
       POSTGRES_USER: ${DB_VENTAS_USER:-oyl_ventas}
       POSTGRES_PASSWORD: ${DB_VENTAS_PASSWORD:-oyl_ventas_pw}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "${PORT_DB_VENTAS:-5435}:5432"
-    volumes:
-      - pg_ventas_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -h 127.0.0.1"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
-    networks:
-      - oyl-network
+    ports: ["${PORT_DB_VENTAS:-5435}:5432"]
+    volumes: [pg_ventas_v2:/var/lib/postgresql/data]
 
-  postgres-core:
-    image: postgres:16-alpine
-    container_name: oyl-postgres-core
-    restart: unless-stopped
+  postgres-notificaciones:
+    <<: *postgres
+    container_name: oyl-postgres-notificaciones
     environment:
-      POSTGRES_DB: ${DB_CORE_NAME:-oyl_core}
-      POSTGRES_USER: ${DB_CORE_USER:-oyl_core}
-      POSTGRES_PASSWORD: ${DB_CORE_PASSWORD:-oyl_core_pw}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "${PORT_DB_CORE:-5436}:5432"
-    volumes:
-      - pg_core_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -h 127.0.0.1"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
-    networks:
-      - oyl-network
+      POSTGRES_DB: ${DB_NOTIFICACIONES_NAME:-oyl_notificaciones}
+      POSTGRES_USER: ${DB_NOTIFICACIONES_USER:-oyl_notificaciones}
+      POSTGRES_PASSWORD: ${DB_NOTIFICACIONES_PASSWORD:-oyl_notificaciones_pw}
+    ports: ["${PORT_DB_NOTIFICACIONES:-5436}:5432"]
+    volumes: [pg_notificaciones_v2:/var/lib/postgresql/data]
 
-  # ------------------------------------------------------------------
-  # Descubrimiento
-  # ------------------------------------------------------------------
+  # ---------------- Descubrimiento ----------------
   eureka-server:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.maven
-      args:
-        MODULE: eureka-server
+    <<: *service
+    build: { context: ./backend, dockerfile: Dockerfile.maven, args: { MODULE: eureka-server } }
+    image: oyl/eureka-server:2
     container_name: oyl-eureka-server
-    restart: unless-stopped
-    ports:
-      - "${PORT_EUREKA:-8761}:8761"
     environment:
-      SERVER_PORT: 8761
       EUREKA_INSTANCE_HOSTNAME: eureka-server
-      # Se registra con el nombre DNS del contenedor (no con la IP efímera).
-      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      JAVA_OPTS: -XX:MaxRAMPercentage=75
+    ports: ["${PORT_EUREKA:-8761}:8761"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8761/actuator/health"]
       interval: 10s
       timeout: 5s
-      retries: 12
+      retries: 15
       start_period: 30s
-    networks:
-      - oyl-network
 
-  # ------------------------------------------------------------------
-  # Microservicios Spring Boot (Maven)
-  # ------------------------------------------------------------------
+  # ---------------- Microservicios ----------------
   ms-usuarios:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.maven
-      args:
-        MODULE: ms-usuarios
-    image: oyl/ms-usuarios:local
+    <<: *service
+    build: { context: ./backend, dockerfile: Dockerfile.maven, args: { MODULE: ms-usuarios } }
+    image: oyl/ms-usuarios:2
     container_name: oyl-ms-usuarios
-    restart: unless-stopped
-    ports:
-      - "${PORT_MS_USUARIOS:-8081}:8081"
     environment:
+      <<: *service-env
       SERVER_PORT: 8081
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
-      DB_URL: ${DB_USUARIOS_URL:-jdbc:postgresql://postgres-usuarios:5432/oyl_usuarios}
+      DB_URL: jdbc:postgresql://postgres-usuarios:5432/${DB_USUARIOS_NAME:-oyl_usuarios}
       DB_USERNAME: ${DB_USUARIOS_USER:-oyl_usuarios}
       DB_PASSWORD: ${DB_USUARIOS_PASSWORD:-oyl_usuarios_pw}
+      OYL_ADMIN_PASSWORD: ${OYL_ADMIN_PASSWORD:-cambiar-clave-admin-demo}
+    ports: ["${PORT_MS_USUARIOS:-8081}:8081"]
     depends_on:
-      postgres-usuarios:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
+      postgres-usuarios: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 50s
-    networks:
-      - oyl-network
+      retries: 15
+      start_period: 40s
 
   ms-productos:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.maven
-      args:
-        MODULE: ms-productos
-    image: oyl/ms-productos:local
+    <<: *service
+    build: { context: ./backend, dockerfile: Dockerfile.maven, args: { MODULE: ms-productos } }
+    image: oyl/ms-productos:2
     container_name: oyl-ms-productos
-    restart: unless-stopped
-    ports:
-      - "${PORT_MS_PRODUCTOS:-8082}:8082"
     environment:
+      <<: *service-env
       SERVER_PORT: 8082
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
-      DB_URL: ${DB_PRODUCTOS_URL:-jdbc:postgresql://postgres-productos:5432/oyl_productos}
+      DB_URL: jdbc:postgresql://postgres-productos:5432/${DB_PRODUCTOS_NAME:-oyl_productos}
       DB_USERNAME: ${DB_PRODUCTOS_USER:-oyl_productos}
       DB_PASSWORD: ${DB_PRODUCTOS_PASSWORD:-oyl_productos_pw}
+      OYL_UPLOADS_DIR: /app/uploads
+    volumes: [oyl_uploads:/app/uploads]
+    ports: ["${PORT_MS_PRODUCTOS:-8082}:8082"]
     depends_on:
-      postgres-productos:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
+      postgres-productos: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8082/actuator/health"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 50s
-    networks:
-      - oyl-network
+      retries: 15
+      start_period: 40s
 
-  ms-ventas:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.maven
-      args:
-        MODULE: ms-ventas
-    image: oyl/ms-ventas:local
-    container_name: oyl-ms-ventas
-    restart: unless-stopped
-    ports:
-      - "${PORT_MS_VENTAS:-8083}:8083"
+  ms-notificaciones:
+    <<: *service
+    build: { context: ./backend, dockerfile: Dockerfile.maven, args: { MODULE: ms-notificaciones } }
+    image: oyl/ms-notificaciones:2
+    container_name: oyl-ms-notificaciones
     environment:
-      SERVER_PORT: 8083
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
-      DB_URL: ${DB_VENTAS_URL:-jdbc:postgresql://postgres-ventas:5432/oyl_ventas}
-      DB_USERNAME: ${DB_VENTAS_USER:-oyl_ventas}
-      DB_PASSWORD: ${DB_VENTAS_PASSWORD:-oyl_ventas_pw}
-      MS_PRODUCTOS_URL: ${MS_PRODUCTOS_URL:-http://ms-productos:8082}
-      MS_USUARIOS_URL: ${MS_USUARIOS_URL:-http://ms-usuarios:8081}
-    depends_on:
-      postgres-ventas:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8083/actuator/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 50s
-    networks:
-      - oyl-network
-
-  # Backend integral original (Kotlin/Spring Boot, ahora sobre PostgreSQL).
-  ms-core:
-    build:
-      context: ./backend/ms-core
-    image: oyl/ms-core:local
-    container_name: oyl-ms-core
-    restart: unless-stopped
-    ports:
-      - "${PORT_MS_CORE:-8084}:8084"
-    environment:
+      <<: *service-env
       SERVER_PORT: 8084
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      DB_URL: ${DB_CORE_URL:-jdbc:postgresql://postgres-core:5432/oyl_core}
-      DB_USERNAME: ${DB_CORE_USER:-oyl_core}
-      DB_PASSWORD: ${DB_CORE_PASSWORD:-oyl_core_pw}
-      OYL_JWT_SECRET: ${OYL_JWT_SECRET:-cambiar-por-un-secreto-aleatorio-de-32-o-mas-caracteres}
-      OYL_ADMIN_PASSWORD: ${OYL_ADMIN_PASSWORD:-cambiar-clave-admin-demo}
-      OYL_DEMO_SEED: ${OYL_DEMO_SEED:-true}
-      OYL_UPLOADS_DIR: /app/uploads
-    volumes:
-      - oyl_uploads:/app/uploads
+      DB_URL: jdbc:postgresql://postgres-notificaciones:5432/${DB_NOTIFICACIONES_NAME:-oyl_notificaciones}
+      DB_USERNAME: ${DB_NOTIFICACIONES_USER:-oyl_notificaciones}
+      DB_PASSWORD: ${DB_NOTIFICACIONES_PASSWORD:-oyl_notificaciones_pw}
+    ports: ["${PORT_MS_NOTIFICACIONES:-8084}:8084"]
     depends_on:
-      postgres-core:
-        condition: service_healthy
+      postgres-notificaciones: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8084/actuator/health"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 50s
-    networks:
-      - oyl-network
+      retries: 15
+      start_period: 40s
 
-  # ------------------------------------------------------------------
-  # Punto de entrada único
-  # ------------------------------------------------------------------
-  api-gateway:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.maven
-      args:
-        MODULE: api-gateway
-    image: oyl/api-gateway:local
-    container_name: oyl-api-gateway
-    restart: unless-stopped
-    ports:
-      - "${PORT_GATEWAY:-8080}:8080"
+  ms-ventas:
+    <<: *service
+    build: { context: ./backend, dockerfile: Dockerfile.maven, args: { MODULE: ms-ventas } }
+    image: oyl/ms-ventas:2
+    container_name: oyl-ms-ventas
     environment:
-      SERVER_PORT: 8080
-      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      <<: *service-env
+      SERVER_PORT: 8083
+      DB_URL: jdbc:postgresql://postgres-ventas:5432/${DB_VENTAS_NAME:-oyl_ventas}
+      DB_USERNAME: ${DB_VENTAS_USER:-oyl_ventas}
+      DB_PASSWORD: ${DB_VENTAS_PASSWORD:-oyl_ventas_pw}
+    ports: ["${PORT_MS_VENTAS:-8083}:8083"]
     depends_on:
-      eureka-server:
-        condition: service_healthy
-      ms-usuarios:
-        condition: service_healthy
-      ms-productos:
-        condition: service_healthy
-      ms-ventas:
-        condition: service_healthy
-      ms-core:
-        condition: service_healthy
+      postgres-ventas: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8083/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  # ---------------- Punto de entrada único ----------------
+  api-gateway:
+    <<: *service
+    build: { context: ./backend, dockerfile: Dockerfile.maven, args: { MODULE: api-gateway } }
+    image: oyl/api-gateway:2
+    container_name: oyl-api-gateway
+    environment:
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      JAVA_OPTS: -XX:MaxRAMPercentage=75
+    ports: ["${PORT_GATEWAY:-8080}:8080"]
+    depends_on:
+      ms-usuarios: { condition: service_healthy }
+      ms-productos: { condition: service_healthy }
+      ms-ventas: { condition: service_healthy }
+      ms-notificaciones: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 40s
-    networks:
-      - oyl-network
+      retries: 15
+      start_period: 30s
 
 volumes:
-  pg_usuarios_data:
-  pg_productos_data:
-  pg_ventas_data:
-  pg_core_data:
+  pg_usuarios_v2:
+  pg_productos_v2:
+  pg_ventas_v2:
+  pg_notificaciones_v2:
   oyl_uploads:
 
 networks:
