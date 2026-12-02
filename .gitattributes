@@ -1,2 +1,9 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Scripts de shell/Gradle/Maven siempre con LF (si no, fallan dentro de Docker/Linux al clonar en Windows)
+gradlew text eol=lf
+mvnw text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.jar binary
