@@ -54,7 +54,7 @@ internal fun NotificationDto.toEntity(userId: Long) = NotificationEntity(
 /**
  * Guarda el usuario del backend en Room usando el MISMO id del servidor, para que pedidos y
  * avisos (que llegan con ese userId) coincidan. Se conservan los datos solo locales
- * (foto, preferencia de avisos) y, si se entrega, la contraseña en hash para el login offline.
+ * (foto, preferencia de avisos) y, si se entrega, la contraseña en hash.
  */
 internal suspend fun OylDatabase.cacheUser(dto: UserDto, passwordHash: Pair<String, String>? = null): UserEntity {
     val dao = userDao()

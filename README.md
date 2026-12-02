@@ -96,9 +96,10 @@ los estados avanzan `PENDIENTE_VALIDACION → CONFIRMADO → PREPARADO → ENTRE
 | Teléfono por USB | `oylDevHost=localhost` en `local.properties` y `adb reverse tcp:8080 tcp:8080` |
 | Teléfono por WiFi | `oylDevHost=192.168.x.x` (IP del computador con Docker) |
 
-- **Registro y primer login requieren el backend.** Sin servidor no se crea ninguna cuenta local.
-  Sin red solo puede entrar una cuenta que ya inició sesión antes contra el servidor
-  (`backendSynced`), y lo hace con la misma clave.
+- **Registro y login siempre requieren el backend.** Sin servidor no se crea una cuenta
+  local ni se inicia sesión: la pantalla muestra "Sin conexión" (solo ante un fallo de red
+  o un timeout). Si la app se reabre con una sesión ya guardada, esa sesión se restaura
+  y la caché local sigue disponible; no es un login offline.
 - **Mensajes de error reales:** "Sin conexión" aparece solo ante un fallo de red o un timeout.
   Si el servidor responde con un error (400, 401, 409, 503…), la app muestra su `message`.
 - **Room funciona como caché.** El catálogo, las tiendas, los pedidos y los avisos se sincronizan al abrir la app,

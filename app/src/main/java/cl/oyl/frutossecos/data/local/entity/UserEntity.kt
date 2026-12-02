@@ -26,8 +26,8 @@ data class UserEntity(
     val notificationsEnabled: Boolean = true,
     /**
      * true solo después de un login o registro exitoso contra el backend.
-     * En modo remoto, el login sin red se permite únicamente si este flag es true.
      * El admin sembrado y las cuentas creadas solo en el teléfono quedan en false.
+     * El login remoto siempre exige el servidor; este flag no habilita un login offline.
      */
     @ColumnInfo(defaultValue = "0")
     val backendSynced: Boolean = false,

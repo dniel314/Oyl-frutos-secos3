@@ -1,6 +1,5 @@
 package cl.oyl.frutossecos.data.repository.remote
 
-import cl.oyl.frutossecos.data.local.entity.UserEntity
 import cl.oyl.frutossecos.data.remote.Fixtures
 import cl.oyl.frutossecos.data.remote.RemoteTestBase
 import cl.oyl.frutossecos.data.repository.AuthError
@@ -92,22 +91,31 @@ class RemoteAuthRepositoryTest : RemoteTestBase() {
         assertEquals(AuthError.INVALID_CREDENTIALS, authError { r.login("ana", "x", Role.CLIENTE) }.error)
     }
 
-    @Test fun sin_red_solo_entra_una_cuenta_ya_validada_por_el_servidor() = runTest {
+    @Test fun sin_red_el_login_falla_con_sin_conexion_y_no_crea_sesion() = runTest {
         val r = repo()
         enqueue(200, Fixtures.auth(id = 10))
         r.login("ana", "clave1234", Role.CLIENTE)
+        assertEquals(10L, r.currentSession()?.userId)
         r.logout()
         assertNull(tokens.token)
         assertNull(r.currentSession())
 
         goOffline()
-        assertEquals(10L, r.login("ana", "clave1234", Role.CLIENTE).id)
-        assertNull("sesión offline sin JWT", r.currentSession()?.token)
-        assertEquals(AuthError.INVALID_CREDENTIALS, authError { r.login("ana", "otraClave9", Role.CLIENTE) }.error)
-        assertEquals(AuthError.CONNECTION, authError { r.login("nadie", "clave1234", Role.CLIENTE) }.error)
+        assertEquals(AuthError.CONNECTION, authError { r.login("ana", "clave1234", Role.CLIENTE) }.error)
+        assertNull("sin red no se crea sesión, aunque la cuenta ya estuviera sincronizada", r.currentSession())
+        assertNull(tokens.token)
+    }
 
-        db.userDao().insert(UserEntity(name = "Local", alias = "local", email = "l@l.cl", phone = "", passwordHash = "h", salt = "s", role = Role.CLIENTE))
-        assertEquals(AuthError.CONNECTION, authError { r.login("local", "h", Role.CLIENTE) }.error)
+    @Test fun sesion_ya_guardada_se_restaura_al_reabrir_sin_pasar_por_login() = runTest {
+        val r = repo()
+        enqueue(200, Fixtures.auth(id = 10))
+        r.login("ana", "clave1234", Role.CLIENTE)
+        // Simula reabrir la app: hay sesión en Room, no se llama a login.
+        goOffline()
+        val restored = r.currentSession()
+        assertEquals(10L, restored?.userId)
+        assertEquals("jwt-10", restored?.token)
+        assertEquals("jwt-10", tokens.token)
     }
 
     @Test fun relogin_conserva_datos_solo_locales() = runTest {

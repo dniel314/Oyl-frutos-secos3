@@ -29,10 +29,10 @@ import kotlinx.coroutines.withContext
 /**
  * Autenticación contra ms-usuarios (POST /auth/register y /auth/login vía gateway).
  *
- * - Registro: SIEMPRE requiere el backend. Sin servidor no se crea una cuenta local.
- * - Login: se valida contra el backend; el JWT y el usuario se guardan en Room.
- * - Sin red (solo NETWORK/TIMEOUT): se permite entrar offline únicamente con una cuenta
- *   que ya inició sesión antes contra el servidor (`backendSynced = true`) y con la misma clave.
+ * - Registro y login SIEMPRE requieren el backend. Sin red o con timeout se muestra
+ *   "Sin conexión" y no se crea sesión.
+ * - Una sesión ya guardada (la app se reabre con un JWT anterior) no pasa por el login:
+ *   se restaura al arrancar y la caché local sigue disponible.
  * - Errores HTTP: se muestran con el mensaje real del servidor, nunca como "Sin conexión".
  */
 @Singleton
@@ -42,7 +42,6 @@ class RemoteAuthRepository @Inject constructor(
     private val tokenHolder: TokenHolder,
 ) : AuthRepository {
     private val sessionDao = db.sessionDao()
-    private val userDao = db.userDao()
 
     override val session: Flow<Session?> = sessionDao.observe().map { e ->
         tokenHolder.token = e?.token
@@ -72,7 +71,7 @@ class RemoteAuthRepository @Inject constructor(
         val response = try {
             apiCall { api.login(LoginRequestDto(login.trim(), password, role.name)) }
         } catch (e: ApiException) {
-            if (e.isConnectivity) return offlineLogin(login, password, role)
+            // Sin red/timeout: no hay login offline. La sesión anterior (si existía) no se toca.
             throw e.toAuthException()
         }
         if (response.user.role != role.name) throw AuthException(AuthError.INVALID_CREDENTIALS)
@@ -93,18 +92,6 @@ class RemoteAuthRepository @Inject constructor(
         }
         tokenHolder.token = response.token
         return entity.toDomain()
-    }
-
-    /** Login sin red: solo cuentas ya validadas por el servidor y con la clave correcta. */
-    private suspend fun offlineLogin(login: String, password: String, role: Role): User {
-        val user = userDao.findForLogin(login.trim(), role)
-        if (user == null || !user.backendSynced || user.passwordHash.isBlank()) throw AuthException(AuthError.CONNECTION)
-        val ok = withContext(Dispatchers.Default) { PasswordHasher.verify(password, user.passwordHash, user.salt) }
-        if (!ok) throw AuthException(AuthError.INVALID_CREDENTIALS)
-        // Sesión sin JWT: se navega con la caché; al volver la red hay que entrar de nuevo para operar.
-        sessionDao.save(SessionEntity(userId = user.id, role = user.role, token = null, loggedAt = System.currentTimeMillis()))
-        tokenHolder.token = null
-        return user.toDomain()
     }
 
     private fun ApiException.toAuthException(): AuthException = when {
