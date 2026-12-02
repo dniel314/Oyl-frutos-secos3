@@ -15,7 +15,9 @@ import javax.inject.Singleton
 object DatabaseModule {
     @Provides @Singleton
     fun provideDatabase(@ApplicationContext context: Context): OylDatabase =
-        Room.databaseBuilder(context, OylDatabase::class.java, OylDatabase.NAME).build()
+        Room.databaseBuilder(context, OylDatabase::class.java, OylDatabase.NAME)
+            .addMigrations(OylDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides fun userDao(db: OylDatabase) = db.userDao()
     @Provides fun sessionDao(db: OylDatabase) = db.sessionDao()

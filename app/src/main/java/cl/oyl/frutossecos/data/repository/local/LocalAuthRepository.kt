@@ -51,6 +51,7 @@ class LocalAuthRepository @Inject constructor(
             name = form.name.trim(), alias = alias, email = email, phone = form.phone.trim(),
             address = form.address.trim().ifBlank { null }, avatarId = avatarId,
             passwordHash = hashed.hash, salt = hashed.salt, role = Role.CLIENTE,
+            backendSynced = false,
         )
         val id = userDao.insert(entity)
         startSession(id, Role.CLIENTE)

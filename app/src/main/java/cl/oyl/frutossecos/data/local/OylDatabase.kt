@@ -2,6 +2,8 @@ package cl.oyl.frutossecos.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import cl.oyl.frutossecos.data.local.dao.CartDao
 import cl.oyl.frutossecos.data.local.dao.CategoryDao
 import cl.oyl.frutossecos.data.local.dao.NotificationDao
@@ -28,7 +30,7 @@ import cl.oyl.frutossecos.data.local.entity.UserEntity
         CartItemEntity::class, OrderEntity::class, OrderItemEntity::class, NotificationEntity::class,
         StoreEntity::class, PendingStockMovementEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class OylDatabase : RoomDatabase() {
@@ -42,5 +44,16 @@ abstract class OylDatabase : RoomDatabase() {
     abstract fun storeDao(): StoreDao
     abstract fun pendingStockMovementDao(): PendingStockMovementDao
 
-    companion object { const val NAME = "oyl_frutos_secos.db" }
+    companion object {
+        const val NAME = "oyl_frutos_secos.db"
+
+        /** Agrega backendSynced=0 a los usuarios existentes (no destructiva). */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE users ADD COLUMN backendSynced INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+    }
 }

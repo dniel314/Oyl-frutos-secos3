@@ -114,6 +114,9 @@ android {
                     (project.findProperty("oylScreenshotDir") as String?)
                         ?: layout.buildDirectory.dir("screenshots").get().asFile.path,
                 )
+                // Sin backend en las pruebas JVM: Hilt inyecta los repositorios locales.
+                // El APK debug sigue usando el backend (USE_REMOTE_REPOSITORIES=true).
+                it.systemProperty("oyl.useRemote", "false")
             }
         }
     }

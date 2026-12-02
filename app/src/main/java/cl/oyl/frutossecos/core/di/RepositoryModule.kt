@@ -42,32 +42,41 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 object RepositoryModule {
 
+    /**
+     * En la app se usa [BuildConfig.USE_REMOTE_REPOSITORIES].
+     * Las pruebas JVM (`:app:testDebugUnitTest`) pueden forzar el modo local con
+     * `-Doyl.useRemote=false` (lo configura `app/build.gradle.kts`), porque no hay servidor.
+     */
+    private fun useRemote(): Boolean =
+        System.getProperty("oyl.useRemote")?.toBooleanStrictOrNull()
+            ?: BuildConfig.USE_REMOTE_REPOSITORIES
+
     @Provides
     fun auth(local: LocalAuthRepository, remoteImpl: RemoteAuthRepository): AuthRepository =
-        if (BuildConfig.USE_REMOTE_REPOSITORIES) remoteImpl else local
+        if (useRemote()) remoteImpl else local
 
     @Provides
     fun products(local: LocalProductRepository, remoteImpl: RemoteProductRepository): ProductRepository =
-        if (BuildConfig.USE_REMOTE_REPOSITORIES) remoteImpl else local
+        if (useRemote()) remoteImpl else local
 
     @Provides
     fun cart(local: LocalCartRepository): CartRepository = local
 
     @Provides
     fun orders(local: LocalOrderRepository, remoteImpl: RemoteOrderRepository): OrderRepository =
-        if (BuildConfig.USE_REMOTE_REPOSITORIES) remoteImpl else local
+        if (useRemote()) remoteImpl else local
 
     @Provides
     fun inventory(local: LocalInventoryRepository, remoteImpl: RemoteInventoryRepository): InventoryRepository =
-        if (BuildConfig.USE_REMOTE_REPOSITORIES) remoteImpl else local
+        if (useRemote()) remoteImpl else local
 
     @Provides
     fun stores(local: LocalStoreRepository, remoteImpl: RemoteStoreRepository): StoreRepository =
-        if (BuildConfig.USE_REMOTE_REPOSITORIES) remoteImpl else local
+        if (useRemote()) remoteImpl else local
 
     @Provides
     fun notifications(local: LocalNotificationRepository, remoteImpl: RemoteNotificationRepository): NotificationRepository =
-        if (BuildConfig.USE_REMOTE_REPOSITORIES) remoteImpl else local
+        if (useRemote()) remoteImpl else local
 
     @Provides
     fun profile(local: LocalProfileRepository): ProfileRepository = local

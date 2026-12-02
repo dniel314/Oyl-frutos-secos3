@@ -19,6 +19,9 @@ class DatabaseSeeder @Inject constructor(private val db: OylDatabase) {
             if (db.productDao().count() == 0) db.productDao().upsertAll(SeedData.products(now))
             if (db.userDao().findByEmail(SeedData.ADMIN_EMAIL) == null) {
                 val hashed = PasswordHasher.hash(SeedData.DEMO_ADMIN_PASSWORD)
+                // Se siembra para el modo 100 % local. En modo remoto (USE_REMOTE_REPOSITORIES)
+                // queda con backendSynced=false, así no se puede entrar offline con esta cuenta
+                // hasta haber iniciado sesión alguna vez contra el servidor.
                 db.userDao().insert(
                     UserEntity(
                         name = SeedData.ADMIN_NAME,
@@ -29,6 +32,7 @@ class DatabaseSeeder @Inject constructor(private val db: OylDatabase) {
                         passwordHash = hashed.hash,
                         salt = hashed.salt,
                         role = Role.ADMINISTRADOR,
+                        backendSynced = false,
                     )
                 )
             }

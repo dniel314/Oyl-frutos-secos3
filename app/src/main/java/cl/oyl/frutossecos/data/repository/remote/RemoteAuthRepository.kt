@@ -36,8 +36,9 @@ import kotlinx.coroutines.sync.withLock
  * - Login: valida contra /api/v1/auth/login y guarda en Room el usuario + JWT,
  *   para que la sesión sobreviva reinicios y la app funcione sin red.
  * - Registro: crea el usuario en el backend y deja la sesión iniciada.
- * - Sin conexión: se permite entrar con las credenciales ya sincronizadas en el
- *   teléfono (hash PBKDF2 guardado localmente), manteniendo el modo offline.
+ * - Sin conexión: el login solo se permite si el usuario ya se autenticó antes
+ *   contra el servidor (`UserEntity.backendSynced`). El registro nunca crea
+ *   una cuenta solo local: sin servidor se muestra un error de conexión.
  */
 @Singleton
 class RemoteAuthRepository @Inject constructor(
@@ -79,10 +80,12 @@ class RemoteAuthRepository @Inject constructor(
                 return User(entity.id, entity.name, entity.alias, entity.email, entity.phone, entity.address, entity.avatarId, entity.avatarUri, entity.role, entity.notificationsEnabled)
             }
             is RemoteResult.Failure -> {
-                if (response.error.kind == cl.oyl.frutossecos.data.remote.RemoteErrorKind.NETWORK ||
-                    response.error.kind == cl.oyl.frutossecos.data.remote.RemoteErrorKind.TIMEOUT
-                ) {
-                    // Sin red: validar contra la copia local ya sincronizada.
+                if (isConnectivityFailure(response.error.kind)) {
+                    // Sin red: solo si esa cuenta ya se autenticó antes contra el servidor.
+                    val localUser = userDao.findForLogin(login.trim(), role)
+                    if (localUser == null || !localUser.backendSynced) {
+                        throw AuthException(AuthError.CONNECTION)
+                    }
                     return local.login(login, password, role)
                 }
                 if (response.error.httpCode == 401 || response.error.httpCode == 400) {
@@ -118,10 +121,9 @@ class RemoteAuthRepository @Inject constructor(
                 when {
                     code == "ALIAS_TAKEN" -> throw AuthException(AuthError.ALIAS_TAKEN)
                     code == "EMAIL_TAKEN" -> throw AuthException(AuthError.EMAIL_TAKEN)
-                    response.error.kind == cl.oyl.frutossecos.data.remote.RemoteErrorKind.NETWORK ||
-                        response.error.kind == cl.oyl.frutossecos.data.remote.RemoteErrorKind.TIMEOUT -> {
-                        // Sin red solo se permite el alta local si el backend no está disponible.
-                        local.register(form, avatarId)
+                    isConnectivityFailure(response.error.kind) -> {
+                        // Sin servidor no se crea una cuenta solo en el teléfono.
+                        throw AuthException(AuthError.CONNECTION)
                     }
                     else -> throw AuthException(AuthError.CONNECTION)
                 }
@@ -145,6 +147,7 @@ class RemoteAuthRepository @Inject constructor(
             phone = dto.phone, address = dto.address, avatarId = dto.avatarId, avatarUri = existing?.avatarUri,
             passwordHash = hasher.hash, salt = hasher.salt, role = role,
             notificationsEnabled = existing?.notificationsEnabled ?: true,
+            backendSynced = true,
         )
         return if (existing == null) {
             val id = userDao.insert(entity)
@@ -178,6 +181,11 @@ class RemoteAuthRepository @Inject constructor(
             }
         }
     }
+
+
+    private fun isConnectivityFailure(kind: cl.oyl.frutossecos.data.remote.RemoteErrorKind): Boolean =
+        kind == cl.oyl.frutossecos.data.remote.RemoteErrorKind.NETWORK ||
+            kind == cl.oyl.frutossecos.data.remote.RemoteErrorKind.TIMEOUT
 
     /** Servicio usado por la pantalla de diagnóstico. */
     val endpoints get() = ApiEndpoints.all
