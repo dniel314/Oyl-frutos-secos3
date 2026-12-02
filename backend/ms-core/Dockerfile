@@ -8,7 +8,7 @@ WORKDIR /workspace
 # 1) Cachear dependencias copiando primero los archivos de build.
 COPY gradle ./gradle
 COPY gradlew gradlew.bat settings.gradle.kts build.gradle.kts ./
-RUN chmod +x gradlew && ./gradlew --no-daemon dependencies > /dev/null 2>&1 || true
+RUN sed -i 's/\r$//' gradlew && chmod +x gradlew && ./gradlew --no-daemon dependencies > /dev/null 2>&1 || true
 
 # 2) Código y jar ejecutable.
 COPY src ./src
